@@ -1,63 +1,48 @@
 <script>
 (function () {
-  if (window.__safeSpeakReady) return;
-  window.__safeSpeakReady = true;
+  if (window.__safeAudioReady) return;
+  window.__safeAudioReady = true;
 
-  function playBeep() {
+  // 1. 播放高低音提示（取代無法發聲的 WebView TTS）
+  function playTone(freq = 880, duration = 120) {
     try {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (!AudioCtx) return;
-      const ctx = new AudioCtx();
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContext) return;
+      const ctx = new AudioContext();
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = 'sine';
-      osc.frequency.value = 880;
-      gain.gain.value = 0.08;
+      osc.frequency.value = freq;
+      gain.gain.value = 0.1;
       osc.connect(gain);
       gain.connect(ctx.destination);
       osc.start();
       setTimeout(() => {
         osc.stop();
         ctx.close().catch(() => {});
-      }, 120);
+      }, duration);
     } catch (_) {}
   }
 
-  window.safeSpeak = function (text, opts = {}) {
-    if (!text) return;
-    const msg = String(text).trim();
-    if (!msg) return;
-
+  // 2. 絕對不卡白屏的安全報號函式
+  window.announceAreaCode = function (area, code) {
+    // 先打一聲短逼
+    playTone(880, 100);
+    
+    // 如果系統有支援語音才嘗試，不支援就直接略過絕不報錯
     try {
-      if (!('speechSynthesis' in window) || typeof window.SpeechSynthesisUtterance !== 'function') {
-        return;
+      if ('speechSynthesis' in window && typeof window.SpeechSynthesisUtterance === 'function') {
+        const text = [area, code].filter(Boolean).join(' ');
+        if (!text) return;
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = 'zh-TW';
+        utter.rate = 1.0;
+        setTimeout(() => {
+          try { window.speechSynthesis.speak(utter); } catch (_) {}
+        }, 50);
       }
-      const synth = window.speechSynthesis;
-      synth.cancel();
-
-      const utter = new SpeechSynthesisUtterance(msg);
-      utter.lang = opts.lang || 'zh-TW';
-      utter.rate = typeof opts.rate === 'number' ? opts.rate : 1.0;
-      utter.pitch = typeof opts.pitch === 'number' ? opts.pitch : 1.0;
-
-      const voices = synth.getVoices ? synth.getVoices() : [];
-      const zhVoice =
-        voices.find((v) => /zh[-_]TW/i.test(v.lang)) ||
-        voices.find((v) => /zh/i.test(v.lang));
-      if (zhVoice) utter.voice = zhVoice;
-
-      setTimeout(() => {
-        try {
-          synth.speak(utter);
-        } catch (_) {}
-      }, 60);
     } catch (_) {}
-  };
-
-  window.announceAreaCode = function (area, code, withBeep = true) {
-    if (withBeep) playBeep();
-    const phrase = [area, code].filter(Boolean).join(' ');
-    window.safeSpeak(phrase, { lang: 'zh-TW' });
   };
 })();
 </script>
