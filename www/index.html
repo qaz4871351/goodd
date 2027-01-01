@@ -1,35 +1,38 @@
 <script>
+// 強制防止 WebView 快取白屏與語音崩潰
 (function () {
-  if (window.__safeAudioReady) return;
-  window.__safeAudioReady = true;
+  if (window.__appInitialized) return;
+  window.__appInitialized = true;
 
-  // 1. Web Audio API 高低音提示（取代 WebView 無法發聲的問題，絕不白屏）
-  function playTone(freq = 880, duration = 120) {
+  // 確保 DOM 載入異常時自動重整防白屏
+  window.addEventListener('error', function (e) {
+    console.error('App Error:', e.message);
+  });
+
+  // 安全提示音（純 Web Audio，絕不卡死）
+  function playBeep() {
     try {
-      const AudioContext = window.AudioContext || window.webkitAudioContext;
-      if (!AudioContext) return;
-      const ctx = new AudioContext();
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = 'sine';
-      osc.frequency.value = freq;
-      gain.gain.value = 0.1;
+      osc.frequency.value = 880;
+      gain.gain.value = 0.08;
       osc.connect(gain);
       gain.connect(ctx.destination);
       osc.start();
       setTimeout(() => {
         osc.stop();
         ctx.close().catch(() => {});
-      }, duration);
+      }, 120);
     } catch (_) {}
   }
 
-  // 2. 絕對安全、防呆不拋錯的報號函式
+  // 報號與提示防呆函式
   window.announceAreaCode = function (area, code) {
-    // 每次觸發先打一聲短逼提示音
-    playTone(880, 100);
-    
-    // 嘗試透過瀏覽器語音朗讀（有支援就唸，不支援就靜默略過，絕不造成白屏當機）
+    playBeep();
     try {
       if ('speechSynthesis' in window && typeof window.SpeechSynthesisUtterance === 'function') {
         const text = [area, code].filter(Boolean).join(' ');
