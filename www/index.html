@@ -3,7 +3,7 @@
   if (window.__safeAudioReady) return;
   window.__safeAudioReady = true;
 
-  // 1. 播放高低音提示（取代無法發聲的 WebView TTS）
+  // 1. Web Audio API 高低音提示（取代 WebView 無法發聲的問題，絕不白屏）
   function playTone(freq = 880, duration = 120) {
     try {
       const AudioContext = window.AudioContext || window.webkitAudioContext;
@@ -24,12 +24,12 @@
     } catch (_) {}
   }
 
-  // 2. 絕對不卡白屏的安全報號函式
+  // 2. 絕對安全、防呆不拋錯的報號函式
   window.announceAreaCode = function (area, code) {
-    // 先打一聲短逼
+    // 每次觸發先打一聲短逼提示音
     playTone(880, 100);
     
-    // 如果系統有支援語音才嘗試，不支援就直接略過絕不報錯
+    // 嘗試透過瀏覽器語音朗讀（有支援就唸，不支援就靜默略過，絕不造成白屏當機）
     try {
       if ('speechSynthesis' in window && typeof window.SpeechSynthesisUtterance === 'function') {
         const text = [area, code].filter(Boolean).join(' ');
