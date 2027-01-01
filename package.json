@@ -1,0 +1,14 @@
+{
+  "name": "postal-sorting-v45",
+  "version": "1.0.0",
+  "description": "三碼無線多組辨識 v45：修正A4逐頁最大字級計算",
+  "main": "index.js",
+  "scripts": {
+    "build": "echo 'No build step needed'"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.0.0",
+    "@capacitor/cli": "^6.0.0",
+    "@capacitor/core": "^6.0.0"
+  }
+}

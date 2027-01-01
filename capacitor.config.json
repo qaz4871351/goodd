@@ -1,0 +1,9 @@
+{
+  "appId": "com.twpost.sortv42",
+  "appName": "三碼辨識v42",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "android": {
+    "allowMixedContent": true
+  }
+}
