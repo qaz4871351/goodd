@@ -1,51 +1,61 @@
-<script>
-// 強制防止 WebView 快取白屏與語音崩潰
-(function () {
-  if (window.__appInitialized) return;
-  window.__appInitialized = true;
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>三碼無線多組辨識</title>
+  
+  <!-- 把這段防呆與語音腳本放在這裡 -->
+  <script>
+  (function () {
+    if (window.__appInitialized) return;
+    window.__appInitialized = true;
 
-  // 確保 DOM 載入異常時自動重整防白屏
-  window.addEventListener('error', function (e) {
-    console.error('App Error:', e.message);
-  });
+    window.addEventListener('error', function (e) {
+      console.error('App Error:', e.message);
+    });
 
-  // 安全提示音（純 Web Audio，絕不卡死）
-  function playBeep() {
-    try {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (!AudioCtx) return;
-      const ctx = new AudioCtx();
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.value = 880;
-      gain.gain.value = 0.08;
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start();
-      setTimeout(() => {
-        osc.stop();
-        ctx.close().catch(() => {});
-      }, 120);
-    } catch (_) {}
-  }
-
-  // 報號與提示防呆函式
-  window.announceAreaCode = function (area, code) {
-    playBeep();
-    try {
-      if ('speechSynthesis' in window && typeof window.SpeechSynthesisUtterance === 'function') {
-        const text = [area, code].filter(Boolean).join(' ');
-        if (!text) return;
-        window.speechSynthesis.cancel();
-        const utter = new SpeechSynthesisUtterance(text);
-        utter.lang = 'zh-TW';
-        utter.rate = 1.0;
+    function playBeep() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = 880;
+        gain.gain.value = 0.08;
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
         setTimeout(() => {
-          try { window.speechSynthesis.speak(utter); } catch (_) {}
-        }, 50);
-      }
-    } catch (_) {}
-  };
-})();
-</script>
+          osc.stop();
+          ctx.close().catch(() => {});
+        }, 120);
+      } catch (_) {}
+    }
+
+    window.announceAreaCode = function (area, code) {
+      playBeep();
+      try {
+        if ('speechSynthesis' in window && typeof window.SpeechSynthesisUtterance === 'function') {
+          const text = [area, code].filter(Boolean).join(' ');
+          if (!text) return;
+          window.speechSynthesis.cancel();
+          const utter = new SpeechSynthesisUtterance(text);
+          utter.lang = 'zh-TW';
+          utter.rate = 1.0;
+          setTimeout(() => {
+            try { window.speechSynthesis.speak(utter); } catch (_) {}
+          }, 50);
+        }
+      } catch (_) {}
+    };
+  })();
+  </script>
+</head>
+<body>
+  <!-- 這裡放你原本所有的 UI 介面、按鈕與主程式碼 -->
+  <div id="app"></div>
+</body>
+</html>
