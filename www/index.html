@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
 <meta name="theme-color" content="#0b0f17" />
-<title>郵遞區號左右分貨（v87 權限・麥克風・語音播報修復版）</title>
+<title>郵遞區號左右分貨（v88 標示・語音・權限修正版）</title>
 <script>
 window.addEventListener("error", function (ev) {
 try { console.warn("[Page Error Guard]", ev && (ev.message || ev.error)); } catch () {}
@@ -36,10 +36,6 @@ return p;
 function ensureOcrReady() {
 if (window.Tesseract) return Promise.resolve(true);
 return loadExternalScriptOnce("https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js");
-}
-function ensureZxingReady() {
-if (window.ZXing) return Promise.resolve(true);
-return loadExternalScriptOnce("https://unpkg.com/@zxing/library@latest");
 }
 </script>
 <style>
@@ -82,7 +78,7 @@ padding: 10px 12px; margin-bottom: 10px;
 }
 .title { font-size: 16px; font-weight: 800; }
 .controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-​button, select, input[type="text"] {
+​button, select, input[type="text"], textarea {
 background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
 border-radius: 8px; padding: 7px 10px; font-size: 13px; font-weight: 600;
 }
@@ -125,8 +121,9 @@ margin-top: 6px; padding: 6px 10px; border-radius: 8px;
 background: rgba(250, 204, 21, 0.16); border: 1px solid rgba(250, 204, 21, 0.55);
 color: #fde047; font-size: 15px; font-weight: 800;
 }
-​.tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
-.tab-btn { padding: 10px 8px; font-size: 13px; border-radius: 10px; }
+​.tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 12px; position: relative; z-index: 30; }
+.tab-btn { padding: 10px 6px; font-size: 13px; border-radius: 10px; touch-action: manipulation; }
+.tab-btn span { pointer-events: none; }
 .tab-btn.active { background: var(--accent); color: #06101d; border-color: var(--accent); }
 ​.card {
 background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
@@ -161,8 +158,10 @@ box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.38); border-radius: 6px; pointer-events
 }
 .scan-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .status-line { margin-top: 8px; font-size: 13px; color: var(--muted); line-height: 1.45; }
-​.history-list { display: flex; flex-direction: column; gap: 6px; max-height: 180px; overflow-y: auto; font-size: 13px; }
-.history-item { display: flex; justify-content: space-between; padding: 7px 10px; border-radius: 8px; background: var(--panel-2); }
+​.history-list { display: flex; flex-direction: column; gap: 6px; max-height: 220px; overflow-y: auto; font-size: 13px; }
+.history-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 8px; background: var(--panel-2); }
+.tag-default { color: var(--muted); font-size: 12px; }
+.tag-custom { color: #fde047; font-size: 12px; font-weight: 700; }
 ​@media print {
 .edge-bar, .topbar, .perm-banner, .tabs, .voice-strip, .scan-actions { display: none !important; }
 body { background: #fff; color: #000; }
@@ -175,7 +174,7 @@ body { background: #fff; color: #000; }
 <div id="edge-right" class="edge-bar edge-right"></div>
 ​<div class="app">
 <div class="topbar">
-<div class="title">📦 郵遞區號左右分貨（v87 修復版）</div>
+<div class="title">📦 郵遞區號左右分貨（v88 修復版）</div>
 <div class="controls">
 <button id="btn-mic-top" type="button">🎤 語音報碼</button>
 <button id="btn-voice" type="button" class="on" onclick="toggleVoice()">🔊 語音開</button>
@@ -208,9 +207,10 @@ body { background: #fff; color: #000; }
 <div id="chute-display" class="chute-bar">📍 溜道位置：等待輸入 3 碼</div>
 </div>
 ​<div class="tabs">
-<button id="tab-pad" type="button" class="tab-btn active" onclick="switchTab('pad')">⌨️ 數字鍵盤</button>
-<button id="tab-scan" type="button" class="tab-btn" onclick="switchTab('scan')">📷 相機掃碼</button>
-<button id="tab-ref" type="button" class="tab-btn" onclick="switchTab('ref')">📋 速查與紀錄</button>
+<button id="tab-pad" type="button" class="tab-btn active" onclick="switchTab('pad')"><span>⌨️ 鍵盤</span></button>
+<button id="tab-scan" type="button" class="tab-btn" onclick="switchTab('scan')"><span>📷 掃碼</span></button>
+<button id="tab-ref" type="button" class="tab-btn" onclick="switchTab('ref')"><span>📋 速查</span></button>
+<button id="tab-edit" type="button" class="tab-btn" onclick="switchTab('edit')"><span>✏️ 左右</span></button>
 </div>
 ​<div class="voice-strip">
 <div id="live-voice-text" class="live-voice-pill">🗣️ 立即語音文字：等待說話中...</div>
@@ -262,11 +262,78 @@ body { background: #fff; color: #000; }
 <div id="quick-lookup-result" class="status-line" style="margin-top:0;margin-bottom:10px;">請輸入 3 碼查看南北、溜道與左右。</div>
 <div id="history-list" class="history-list"></div>
 </div>
+​<div id="panel-edit" class="card" style="display:none;">
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:6px;">
+<div style="font-weight:800;font-size:15px;">✏️ 分貨左右編輯（靜音同步・單筆／批次）</div>
+<button type="button" onclick="clearCorrections()">清除全部自訂</button>
+</div>
+<div style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap;align-items:center;">
+<input id="edit-zip-input" type="text" maxlength="3" placeholder="3 碼（如 327）" oninput="syncEditTabInfo()" style="width:120px;" />
+<select id="edit-side-select" onchange="syncEditTabInfo()">
+<option value="LEFT">⬅️ 左邊</option>
+<option value="RIGHT">右邊 ➡️</option>
+</select>
+<input id="edit-chute-input" type="text" maxlength="4" placeholder="溜道（選填 CH39）" oninput="syncEditTabInfo()" style="width:140px;" />
+<button type="button" onclick="saveEditTabSide()">儲存左右</button>
+<button type="button" onclick="resetEditTabSide()">還原預設</button>
+</div>
+<div id="edit-tab-preview" class="status-line" style="margin-top:0;margin-bottom:10px;">輸入 3 碼郵遞區號可查看目前南北、地區與左右方向。</div>
+​<div style="margin-top:10px;margin-bottom:10px;">
+<div style="font-size:13px;font-weight:700;margin-bottom:4px;">批次調整（格式：<code>327:右, 100:左, 947:右</code>）：</div>
+<div style="display:flex;gap:8px;flex-wrap:wrap;">
+<input id="batch-edit-input" type="text" placeholder="例：327:右, 100:左" style="flex:1;min-width:180px;" />
+<button type="button" onclick="applyBatchSides()">批次套用</button>
+</div>
+</div>
+​<div style="margin-top:12px;">
+<div style="font-size:13px;font-weight:700;margin-bottom:6px;">目前已改過的區碼清單：</div>
+<div id="custom-side-list" class="history-list"></div>
+</div>
+</div>
 </div>
 ​<canvas id="work-canvas" style="display:none;"></canvas>
 ​<script>
-// ---------- 1. 權限檢查與一鍵授權（相機＋麥克風） ----------
-function isSecureContextForMedia() {
+const STORAGE_CORRECTIONS = "postal_sorter_v45_corrections_v1";
+let correctionMap = {};
+let silentEditMode = false;
+try {
+const raw = localStorage.getItem(STORAGE_CORRECTIONS);
+if (raw) correctionMap = JSON.parse(raw) || {};
+} catch (_) { correctionMap = {}; }
+​function persistCorrections() {
+try { localStorage.setItem(STORAGE_CORRECTIONS, JSON.stringify(correctionMap)); } catch (_) {}
+}
+​function saveCorrection(zip, side, chute = "") {
+if (!/^\d{3}$/.test(zip)) return;
+correctionMap[zip] = {
+side: side === "RIGHT" ? "RIGHT" : "LEFT",
+chute: String(chute || "").toUpperCase().trim(),
+updatedAt: new Date().toISOString()
+};
+persistCorrections();
+renderCustomSideList();
+if (currentInput === zip) { lastHandledZip = ""; renderDisplay(true); }
+renderQuickLookup();
+}
+​function resetZipSide(zip) {
+if (!/^\d{3}$/.test(zip)) return;
+delete correctionMap[zip];
+persistCorrections();
+renderCustomSideList();
+if (currentInput === zip) { lastHandledZip = ""; renderDisplay(true); }
+renderQuickLookup();
+syncEditTabInfo();
+}
+​function clearCorrections() {
+correctionMap = {};
+persistCorrections();
+renderCustomSideList();
+lastHandledZip = "";
+renderDisplay(true);
+renderQuickLookup();
+syncEditTabInfo();
+}
+​function isSecureContextForMedia() {
 if (window.isSecureContext) return true;
 const h = location.hostname;
 return h === "localhost" || h === "127.0.0.1" || h === "::1";
@@ -275,7 +342,7 @@ return h === "localhost" || h === "127.0.0.1" || h === "::1";
 if (!err) return "未知錯誤";
 const name = err.name || "";
 if (name === "NotAllowedError" || name === "PermissionDeniedError") {
-return "權限被拒絕（請至瀏覽器網站設定允許相機與麥克風，或檢查系統隱私權設定）";
+return "權限被拒絕（請點網址列左側鎖頭／網站設定允許相機與麥克風）";
 }
 if (name === "NotFoundError" || name === "DevicesNotFoundError") {
 return "找不到可用的相機或麥克風裝置";
@@ -293,7 +360,7 @@ const banner = document.getElementById("perm-banner");
 const summary = document.getElementById("perm-summary");
 if (!isSecureContextForMedia()) {
 banner.classList.add("warn");
-summary.textContent = "⚠️ 目前非 HTTPS / localhost（" + location.protocol + "），瀏覽器會封鎖相機與麥克風。請改用 HTTPS 或本機伺服器開啟。";
+summary.textContent = "⚠️ 目前非 HTTPS / localhost（" + location.protocol + "），瀏覽器會封鎖相機與麥克風。";
 return;
 }
 banner.classList.remove("warn");
@@ -305,9 +372,7 @@ try { micState = (await navigator.permissions.query({ name: "microphone" })).sta
 }
 const srAvail = Boolean(window.SpeechRecognition || window.webkitSpeechRecognition);
 summary.textContent = 🔐 權限狀態：相機=${camState}｜麥克風=${micState}｜語音辨識API=${srAvail ? "支援" : "不支援"};
-if (camState === "denied" || micState === "denied") {
-banner.classList.add("warn");
-}
+if (camState === "denied" || micState === "denied") banner.classList.add("warn");
 }
 ​async function requestCameraAndMicPermissions() {
 const summary = document.getElementById("perm-summary");
@@ -336,8 +401,7 @@ results.push("相機❌(" + formatMediaError(e) + ")");
 summary.textContent = "授權結果：" + results.join(" / ");
 await refreshPermissionStates();
 }
-​// ---------- 2. 語音播報（Web Speech TTS + 去重 + AudioContext 備援） ----------
-let voiceEnabled = true;
+​let voiceEnabled = true;
 let voiceRate = 1.5;
 let audioCtx = null;
 const speechQueue = [];
@@ -353,7 +417,7 @@ if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
 } catch (_) {}
 }
 ​function playToneCue(type) {
-if (!voiceEnabled) return;
+if (!voiceEnabled || silentEditMode) return;
 unlockAudio();
 if (!audioCtx) return;
 try {
@@ -380,28 +444,29 @@ else { beep(700, 0, 0.05); }
 if (!("speechSynthesis" in window)) return null;
 const voices = window.speechSynthesis.getVoices() || [];
 if (!voices.length) return cachedZhVoice;
-cachedZhVoice =
-voices.find(v => /zh-TW|cmn-Hant-TW/i.test(v.lang)) ||
-voices.find(v => /zh/i.test(v.lang)) ||
-voices[0];
+const score = (v) => {
+const lang = (v.lang || "").toLowerCase();
+const name = (v.name || "").toLowerCase();
+let s = 0;
+if (lang === "zh-tw" || lang === "cmn-hant-tw") s += 100;
+else if (lang.startsWith("zh-tw") || lang.includes("hant")) s += 80;
+else if (lang.startsWith("zh")) s += 50;
+if (name.includes("natural") || name.includes("neural") || name.includes("enhanced") || name.includes("premium")) s += 25;
+if (name.includes("taiwan") || name.includes("hsiao") || name.includes("mei-jia") || name.includes("yating")) s += 20;
+return s;
+};
+cachedZhVoice = [...voices].sort((a, b) => score(b) - score(a))[0];
 return cachedZhVoice;
 }
 ​function enqueueSpeech(text, sideKey = "", zipCode = "") {
-if (!voiceEnabled || !text) return;
+if (!voiceEnabled || silentEditMode || !text) return;
 unlockAudio();
 const now = Date.now();
-if (zipCode && window.__lastSpokenZip === zipCode && (now - (window.__lastSpokenAt || 0)) < 1800) {
-return;
-}
-if (window.__lastTtsText === text && (now - (window.__lastTtsAt || 0)) < 1800) {
-return;
-}
+if (zipCode && window.__lastSpokenZip === zipCode && (now - (window.__lastSpokenAt || 0)) < 1800) return;
+if (window.__lastTtsText === text && (now - (window.__lastTtsAt || 0)) < 1800) return;
 window.__lastTtsText = text;
 window.__lastTtsAt = now;
-if (zipCode) {
-window.__lastSpokenZip = zipCode;
-window.__lastSpokenAt = now;
-}
+if (zipCode) { window.__lastSpokenZip = zipCode; window.__lastSpokenAt = now; }
 ​if (sideKey) playToneCue(sideKey);
 if (!("speechSynthesis" in window)) return;
 ​speechQueue.length = 0;
@@ -409,7 +474,7 @@ speechQueue.push(text);
 drainSpeechQueue();
 }
 ​function drainSpeechQueue() {
-if (isSpeakingQueue || !speechQueue.length || !voiceEnabled) return;
+if (isSpeakingQueue || !speechQueue.length || !voiceEnabled || silentEditMode) return;
 if (!("speechSynthesis" in window)) return;
 isSpeakingQueue = true;
 const text = speechQueue.shift();
@@ -434,22 +499,20 @@ if (speechQueue.length) setTimeout(drainSpeechQueue, 40);
 const timer = setTimeout(done, 2600);
 u.onend = done;
 u.onerror = done;
-​try {
-window.speechSynthesis.speak(u);
-} catch (_) {
-done();
-}
+​try { window.speechSynthesis.speak(u); } catch (_) { done(); }
 }
 ​function testSpeechOutput() {
+silentEditMode = false;
 const prev = voiceEnabled;
 voiceEnabled = true;
 const btn = document.getElementById("btn-voice");
 btn.textContent = "🔊 語音開";
 btn.classList.add("on");
 const voices = ("speechSynthesis" in window) ? window.speechSynthesis.getVoices() : [];
-enqueueSpeech("三二七，南部新屋，右邊", "RIGHT", "TEST327");
+const best = refreshZhVoice();
+enqueueSpeech("三二七，南部新屋，右邊", "RIGHT", "TEST327_" + Date.now());
 document.getElementById("mic-status").textContent =
-🔈 試播報已送出（偵測到 ${voices.length} 組系統語音；若無聲請檢查手機靜音鍵／媒體音量）。;
+🔈 試播報已送出（聲線：${best ? best.name : "預設"}／共 ${voices.length} 組；若無聲請檢查手機靜音鍵與媒體音量）。;
 voiceEnabled = prev;
 }
 ​function toggleVoice() {
@@ -459,16 +522,13 @@ btn.textContent = voiceEnabled ? "🔊 語音開" : "🔇 語音關";
 btn.classList.toggle("on", voiceEnabled);
 if (!voiceEnabled && "speechSynthesis" in window) {
 try { window.speechSynthesis.cancel(); } catch (_) {}
-} else {
-playToneCue("ACK");
-}
+} else { playToneCue("ACK"); }
 }
 function onRateChange() {
 voiceRate = parseFloat(document.getElementById("sel-rate").value) || 1.5;
 enqueueSpeech(語速 ${voiceRate});
 }
-​// ---------- 3. 分貨規則與顯示（含 947 屏東滿州、112 北投、327 新屋） ----------
-const EXACT_AREA_MAP = {
+​const EXACT_AREA_MAP = {
 "100": "北本", "111": "士林", "112": "北投", "114": "內湖", "115": "南港", "116": "木柵", "117": "景美",
 "209": "南竿", "220": "板橋", "231": "新店", "234": "永和", "235": "中和", "236": "土城",
 "237": "三峽", "238": "樹林", "239": "鶯歌", "241": "三重", "242": "新莊", "244": "林口",
@@ -490,20 +550,28 @@ if (!/^\d{3}$/.test(zip)) return false;
 const n = parseInt(zip, 10);
 return n >= 100 && n <= 990 && VALID_2P.has(zip.slice(0, 2));
 }
-​function classifyZip(zip) {
-if (!isValidZip(zip)) return { side: "INVALID", northSouth: "", area: "查無有效區碼" };
+​function classifyDefaultZip(zip) {
+if (!isValidZip(zip)) return { side: "INVALID", northSouth: "", area: "查無有效區碼", chute: "" };
 const n = parseInt(zip, 10);
 const p1 = zip[0];
 const p2 = zip.slice(0, 2);
 const base = EXACT_AREA_MAP[zip] || (p2 + "x 區段");
-if (zip === "239") return { side: "RIGHT", northSouth: "南部", area: "南部｜鶯歌" };
+if (zip === "239") return { side: "RIGHT", northSouth: "南部", area: "南部｜鶯歌", chute: "" };
 if (p1 === "1" || p1 === "2") {
-let side = "LEFT";
-if (zip === "111" || (n >= 200 && n <= 208) || p2 === "25" || ["234","235","237","238","241","247","248"].includes(zip)) side = "RIGHT";
-return { side, northSouth: "北部", area: "北部｜" + base };
+const side = (zip === "111" || (n >= 200 && n <= 208) || p2 === "25" || ["234","235","237","238","241","247","248"].includes(zip)) ? "RIGHT" : "LEFT";
+return { side, northSouth: "北部", area: "北部｜" + base, chute: "" };
 }
 const side = (["7","8","9"].includes(p1) || ["30","31","35","36"].includes(p2)) ? "LEFT" : "RIGHT";
-return { side, northSouth: "南部", area: "南部｜" + base };
+return { side, northSouth: "南部", area: "南部｜" + base, chute: "" };
+}
+​function classifyZip(zip) {
+const baseInfo = classifyDefaultZip(zip);
+if (baseInfo.side === "INVALID") return { ...baseInfo, isCustom: false };
+const ov = correctionMap[zip];
+if (ov && (ov.side === "LEFT" || ov.side === "RIGHT")) {
+return { side: ov.side, northSouth: baseInfo.northSouth, area: baseInfo.area, chute: ov.chute || "", isCustom: true };
+}
+return { ...baseInfo, isCustom: false };
 }
 ​let currentInput = "";
 let lastHandledZip = "";
@@ -518,7 +586,7 @@ list.prepend(row);
 while (list.children.length > 30) list.removeChild(list.lastChild);
 }
 function clearHistory() { document.getElementById("history-list").innerHTML = ""; }
-​function renderDisplay() {
+​function renderDisplay(skipSpeech = false) {
 const box = document.getElementById("result-box");
 const zEl = document.getElementById("zip-display");
 const nsEl = document.getElementById("ns-display");
@@ -548,7 +616,7 @@ if (info.side === "INVALID") {
 box.classList.add("is-err");
 sEl.textContent = "⚠️ 查無區碼";
 rEl.textContent = info.area;
-enqueueSpeech(${currentInput.split("").join(" ")}，錯誤, "ERR", currentInput);
+if (!skipSpeech) enqueueSpeech(${currentInput.split("").join(" ")}，錯誤, "ERR", currentInput);
 return;
 }
 nsEl.textContent = info.northSouth;
@@ -561,10 +629,12 @@ if (navigator.vibrate) navigator.vibrate([60, 40, 60]);
 box.classList.add("is-right"); edgeR.classList.add("active"); sEl.textContent = "右邊 ➡️";
 if (navigator.vibrate) navigator.vibrate(140);
 }
-rEl.textContent = info.area;
-chEl.textContent = 📍 判定結果：${info.area} → ${sideText};
+rEl.textContent = info.area + (info.isCustom ? "（已自訂）" : "");
+chEl.textContent = 📍 判定結果：${info.chute ? info.chute + "｜" : ""}${info.area} → ${sideText};
+if (!skipSpeech) {
 enqueueSpeech(${currentInput.split("").join(" ")}，${info.area}，${sideText}, info.side, currentInput);
 addHistory(currentInput, sideText, info.area);
+}
 }
 ​function applyZip(zip, bypassCooldown = false) {
 if (!isValidZip(zip)) return false;
@@ -573,36 +643,135 @@ if (!bypassCooldown && zip === lastHandledZip && (now - lastHandledAt) < 1800) r
 lastHandledZip = zip;
 lastHandledAt = now;
 currentInput = zip;
-renderDisplay();
+renderDisplay(false);
 return true;
 }
 ​function pressDigit(d) {
 unlockAudio();
 if (currentInput.length >= 3) currentInput = "";
 currentInput += d;
-renderDisplay();
+renderDisplay(false);
 }
-function backspaceDigit() { currentInput = currentInput.slice(0, -1); renderDisplay(); }
-function clearInput() { currentInput = ""; renderDisplay(); }
+function backspaceDigit() { currentInput = currentInput.slice(0, -1); renderDisplay(false); }
+function clearInput() { currentInput = ""; renderDisplay(false); }
 ​function switchTab(tab) {
-["pad", "scan", "ref"].forEach(t => {
-document.getElementById("tab-" + t).classList.toggle("active", t === tab);
-document.getElementById("panel-" + t).style.display = t === tab ? "block" : "none";
+silentEditMode = (tab === "edit");
+if (silentEditMode && "speechSynthesis" in window) {
+try { window.speechSynthesis.cancel(); } catch (_) {}
+}
+["pad", "scan", "ref", "edit"].forEach(t => {
+const b = document.getElementById("tab-" + t);
+const p = document.getElementById("panel-" + t);
+if (b) b.classList.toggle("active", t === tab);
+if (p) p.style.display = t === tab ? "block" : "none";
 });
+if (tab === "edit") {
+const inp = document.getElementById("edit-zip-input");
+if (inp && !inp.value.trim() && /^\d{3}$/.test(currentInput)) inp.value = currentInput;
+syncEditTabInfo();
+renderCustomSideList();
+}
 }
 ​function renderQuickLookup() {
 const q = (document.getElementById("quick-search").value || "").replace(/\D/g, "").slice(0, 3);
 const out = document.getElementById("quick-lookup-result");
-if (q.length < 3) { out.textContent = "請輸入 3 碼查看南北與左右。"; return; }
+if (q.length < 3) { out.textContent = "請輸入 3 碼查看南北、溜道與左右。"; return; }
 const info = classifyZip(q);
-out.textContent = ${q} → ${info.area} → ${info.side === "LEFT" ? "⬅️ 左邊" : (info.side === "RIGHT" ? "右邊 ➡️" : "查無區碼")};
+out.textContent = ${q} → ${info.area} → ${info.side === "LEFT" ? "⬅️ 左邊" : (info.side === "RIGHT" ? "右邊 ➡️" : "查無區碼")}${info.chute ? "（" + info.chute + "）" : ""};
 }
 function applyQuickSearch() {
 const q = (document.getElementById("quick-search").value || "").replace(/\D/g, "").slice(0, 3);
 if (isValidZip(q)) applyZip(q, true);
 }
-​// ---------- 4. 相機掃碼（含多組 constraints 降級與明確錯誤提示） ----------
-let cameraStream = null;
+​function syncEditTabInfo() {
+const inp = document.getElementById("edit-zip-input");
+const sel = document.getElementById("edit-side-select");
+const chInp = document.getElementById("edit-chute-input");
+const prev = document.getElementById("edit-tab-preview");
+if (!inp || !prev) return;
+const z = (inp.value || "").replace(/\D/g, "").slice(0, 3);
+if (inp.value !== z) inp.value = z;
+if (z.length < 3) {
+prev.textContent = "請輸入完整 3 碼郵遞區號（例如 327、239、100）。";
+return;
+}
+const defInfo = classifyDefaultZip(z);
+if (defInfo.side === "INVALID") {
+prev.textContent = ⚠️ ${z} 非有效 3 碼郵遞區號。;
+return;
+}
+const curInfo = classifyZip(z);
+if (sel && document.activeElement !== sel) sel.value = curInfo.side;
+if (chInp && document.activeElement !== chInp) chInp.value = curInfo.chute || "";
+const defSide = defInfo.side === "LEFT" ? "左邊" : "右邊";
+const curSide = curInfo.side === "LEFT" ? "左邊" : "右邊";
+const curCh = curInfo.chute ? ｜${curInfo.chute} : "";
+prev.innerHTML = curInfo.isCustom
+? 預設：${z}｜${defInfo.area}｜${defSide}　→　<span class="tag-custom">自訂：${curSide}${curCh}</span>
+: 預設：${z}｜${defInfo.area}｜${defSide}　→　<span class="tag-default">未修改</span>;
+}
+​function saveEditTabSide() {
+const inp = document.getElementById("edit-zip-input");
+const sel = document.getElementById("edit-side-select");
+const chInp = document.getElementById("edit-chute-input");
+const prev = document.getElementById("edit-tab-preview");
+if (!inp || !sel) return;
+const z = (inp.value || "").replace(/\D/g, "").slice(0, 3);
+if (!isValidZip(z)) {
+if (prev) prev.textContent = "⚠️ 請先輸入有效的 3 碼郵遞區號。";
+return;
+}
+const nextSide = sel.value === "RIGHT" ? "RIGHT" : "LEFT";
+saveCorrection(z, nextSide, chInp ? chInp.value : "");
+syncEditTabInfo();
+if (prev) prev.innerHTML = ✅ 已靜音儲存 ${z} → <span class="tag-custom">${nextSide === "LEFT" ? "左邊" : "右邊"}</span>;
+}
+​function resetEditTabSide() {
+const inp = document.getElementById("edit-zip-input");
+if (!inp) return;
+const z = (inp.value || "").replace(/\D/g, "").slice(0, 3);
+if (/^\d{3}$/.test(z)) resetZipSide(z);
+}
+​function applyBatchSides() {
+const raw = (document.getElementById("batch-edit-input").value || "").trim();
+const prev = document.getElementById("edit-tab-preview");
+if (!raw) return;
+const parts = raw.split(/[,，\n;；]+/);
+let count = 0;
+parts.forEach(p => {
+const m = p.trim().match(/^(\d{3})\s*[:：=]\s*(左|右|L|R|LEFT|RIGHT)$/i);
+if (!m) return;
+const z = m[1];
+if (!isValidZip(z)) return;
+const sToken = m[2].toUpperCase();
+const side = (sToken === "右" || sToken === "R" || sToken === "RIGHT") ? "RIGHT" : "LEFT";
+saveCorrection(z, side, "");
+count++;
+});
+if (prev) prev.textContent = count > 0 ? ✅ 批次已套用 ${count} 組區碼（靜音）。 : "⚠️ 格式範例：327:右, 100:左";
+}
+​function renderCustomSideList() {
+const list = document.getElementById("custom-side-list");
+if (!list) return;
+const keys = Object.keys(correctionMap).sort();
+if (!keys.length) {
+list.innerHTML = <div class="history-item"><span class="tag-default">目前沒有自訂修改的區碼。</span></div>;
+return;
+}
+list.innerHTML = keys.map(z => {
+const ov = correctionMap[z];
+const info = classifyZip(z);
+const sideLabel = ov.side === "LEFT" ? "⬅️ 左邊" : "右邊 ➡️";
+const ch = ov.chute ? ｜${ov.chute} : "";
+return <div class="history-item"> <span><b>${z}</b>（${info.area}${ch}）→ <span class="tag-custom">${sideLabel}</span></span> <span style="display:flex;gap:6px;"> <button type="button" onclick="selectZipForEdit('${z}')">編輯</button> <button type="button" onclick="resetZipSide('${z}')">還原</button> </span> </div>;
+}).join("");
+}
+​function selectZipForEdit(z) {
+const inp = document.getElementById("edit-zip-input");
+if (inp) inp.value = z;
+syncEditTabInfo();
+}
+​let cameraStream = null;
 let autoScanTimer = null;
 let isRecognizing = false;
 ​async function startCamera() {
@@ -626,9 +795,7 @@ for (const c of attempts) {
 try {
 cameraStream = await navigator.mediaDevices.getUserMedia(c);
 break;
-} catch (err) {
-lastErr = err;
-}
+} catch (err) { lastErr = err; }
 }
 if (!cameraStream) {
 const msg = formatMediaError(lastErr);
@@ -665,9 +832,7 @@ return;
 startCamera().then(() => {
 autoScanTimer = setInterval(() => {
 const video = document.getElementById("video");
-if (video && video.readyState >= 2) {
-runOcrOnSource(video, false);
-}
+if (video && video.readyState >= 2) runOcrOnSource(video, false);
 }, 1200);
 btn.textContent = "🔁 自動連拍：開";
 btn.classList.add("on");
@@ -708,8 +873,7 @@ img.src = e.target.result;
 reader.readAsDataURL(file);
 ev.target.value = "";
 }
-​function getScanZoneCandidates(srcEl, w, h) {
-// 涵蓋正向 0° 與倒置 180° 的「南」字左側 3 碼熱區（x: 22%-56%, y: 42%-64%）
+​function getScanZoneCandidates(w, h) {
 return [
 { sx: w * 0.22, sy: h * 0.52, sw: w * 0.34, sh: h * 0.13, rotate180: false },
 { sx: w * 0.22, sy: h * 0.42, sw: w * 0.34, sh: h * 0.22, rotate180: false },
@@ -725,10 +889,7 @@ targetCanvas.height = outH;
 const ctx = targetCanvas.getContext("2d");
 ctx.save();
 ctx.filter = "grayscale(100%) contrast(175%) brightness(112%)";
-if (cand.rotate180) {
-ctx.translate(outW, outH);
-ctx.rotate(Math.PI);
-}
+if (cand.rotate180) { ctx.translate(outW, outH); ctx.rotate(Math.PI); }
 ctx.drawImage(srcEl, cand.sx, cand.sy, cand.sw, cand.sh, 0, 0, outW, outH);
 ctx.restore();
 ctx.filter = "none";
@@ -743,8 +904,7 @@ const sw = srcEl.videoWidth || srcEl.naturalWidth || srcEl.width;
 const sh = srcEl.videoHeight || srcEl.naturalHeight || srcEl.height;
 if (!sw || !sh) return;
 const work = document.getElementById("work-canvas");
-​// 1. 先嘗試全圖條碼偵測
-cropCandidateToCanvas(srcEl, { sx: 0, sy: 0, sw, sh, rotate180: false }, work);
+​cropCandidateToCanvas(srcEl, { sx: 0, sy: 0, sw, sh, rotate180: false }, work);
 if ("BarcodeDetector" in window) {
 try {
 const det = new BarcodeDetector({ formats: ["code_128", "code_39", "ean_13", "qr_code"] });
@@ -762,9 +922,8 @@ return;
 }
 } catch (_) {}
 }
-​// 2. 依序輪詢所有候選區（含正向 0° 與倒置 180°）
-await ensureOcrReady();
-const candidates = getScanZoneCandidates(srcEl, sw, sh);
+​await ensureOcrReady();
+const candidates = getScanZoneCandidates(sw, sh);
 for (const cand of candidates) {
 cropCandidateToCanvas(srcEl, cand, work);
 const res = await Tesseract.recognize(work.toDataURL("image/png"), "eng", {
@@ -780,17 +939,12 @@ status.textContent = ✅ OCR 辨識成功：${found}${cand.rotate180 ? "（倒�
 return;
 }
 }
-if (bypassCooldown) {
-status.textContent = "⚠️ 未抓到有效 3 碼，請靠近面單或改用數字鍵盤。";
-}
+if (bypassCooldown) status.textContent = "⚠️ 未抓到有效 3 碼，請靠近面單或改用數字鍵盤。";
 } catch (e) {
 status.textContent = "⚠️ 辨識失敗：" + formatMediaError(e);
-} finally {
-isRecognizing = false;
+} finally { isRecognizing = false; }
 }
-}
-​// ---------- 5. 語音麥克風（Web Speech API + 多組拆解 + 自動重啟） ----------
-const SPOKEN_MAP = {
+​const SPOKEN_MAP = {
 "0":"0","０":"0","零":"0","洞":"0","1":"1","１":"1","一":"1","么":"1",
 "2":"2","２":"2","二":"2","兩":"2","3":"3","３":"3","三":"3",
 "4":"4","４":"4","四":"4","5":"5","５":"5","五":"5",
@@ -814,9 +968,7 @@ if (b2) { b2.textContent = micListening ? "停止聽寫" : "開始聽寫"; b2.cl
 }
 ​function extractDigits(txt) {
 let out = "";
-for (const ch of String(txt || "")) {
-if (SPOKEN_MAP[ch]) out += SPOKEN_MAP[ch];
-}
+for (const ch of String(txt || "")) { if (SPOKEN_MAP[ch]) out += SPOKEN_MAP[ch]; }
 return out;
 }
 ​function splitIntoValidZips(digits) {
@@ -834,7 +986,7 @@ const rec = new SR();
 rec.lang = "zh-TW";
 rec.continuous = true;
 rec.interimResults = true;
-rec.maxAlternatives = 3;
+rec.maxAlternatives = 4;
 ​const seenFinalIdx = new Set();
 ​rec.onstart = () => {
 micListening = true;
@@ -842,6 +994,7 @@ syncMicUi();
 document.getElementById("mic-status").textContent = "🎙️ 麥克風已連線，請念 3 碼數字（例：三、二、七）...";
 };
 rec.onresult = (ev) => {
+silentEditMode = false;
 for (let i = ev.resultIndex; i < ev.results.length; i++) {
 const r = ev.results[i];
 if (r.isFinal) {
@@ -865,9 +1018,7 @@ clearMultiGroupTimers();
 groups.forEach((zCode, idx) => {
 if (idx === 0) applyZip(zCode, false);
 else {
-const tid = setTimeout(() => {
-if (micKeepAlive) applyZip(zCode, false);
-}, idx * 280);
+const tid = setTimeout(() => { if (micKeepAlive) applyZip(zCode, false); }, idx * 280);
 multiGroupTimers.push(tid);
 }
 });
@@ -890,7 +1041,7 @@ micKeepAlive = false; micListening = false; syncMicUi();
 document.getElementById("mic-status").textContent = "⚠️ 找不到可用麥克風裝置。";
 return;
 }
-document.getElementById("mic-status").textContent = ⚠️ 語音狀態（${err}），準備重連...;
+document.getElementById("mic-status").textContent = 🎙️ 收音狀態（${err}），持續聆聽中...;
 };
 rec.onend = () => {
 micListening = false;
@@ -901,12 +1052,13 @@ micRestartTimer = setTimeout(() => {
 if (!micKeepAlive) return;
 speechRec = createSpeechRec();
 try { speechRec && speechRec.start(); } catch (_) {}
-}, 220);
+}, 120);
 }
 };
 return rec;
 }
 ​async function toggleVoiceInput() {
+silentEditMode = false;
 unlockAudio();
 const status = document.getElementById("mic-status");
 if (micKeepAlive || micListening) {
@@ -929,7 +1081,9 @@ status.textContent = "⚠️ 此瀏覽器不支援 SpeechRecognition（建議使
 return;
 }
 try {
-const s = await navigator.mediaDevices.getUserMedia({ audio: true });
+const s = await navigator.mediaDevices.getUserMedia({
+audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+});
 s.getTracks().forEach(t => t.stop());
 } catch (e) {
 status.textContent = "⚠️ 麥克風授權失敗：" + formatMediaError(e);
@@ -938,14 +1092,9 @@ return;
 }
 micKeepAlive = true;
 speechRec = createSpeechRec();
-try {
-speechRec.start();
-} catch (e) {
-status.textContent = "⚠️ 啟動語音辨識失敗：" + formatMediaError(e);
+try { speechRec.start(); } catch (e) { status.textContent = "⚠️ 啟動語音辨識失敗：" + formatMediaError(e); }
 }
-}
-​// ---------- 6. 恆亮與鍵盤 ----------
-let wakeLock = null;
+​let wakeLock = null;
 async function toggleWakeLock() {
 const btn = document.getElementById("btn-wake");
 try {
@@ -972,7 +1121,8 @@ window.speechSynthesis.onvoiceschanged = refreshZhVoice;
 }
 document.getElementById("btn-mic-top").addEventListener("click", toggleVoiceInput);
 document.getElementById("btn-listen-main").addEventListener("click", toggleVoiceInput);
-renderDisplay();
+renderCustomSideList();
+renderDisplay(true);
 });
 </script>
 </body>
