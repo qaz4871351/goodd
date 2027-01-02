@@ -5,16 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>三碼無線多組辨識</title>
   
-  <!-- 把這段防呆與語音腳本放在這裡 -->
+  <!-- 絕對安全、絕不白屏的純音效防呆腳本 -->
   <script>
   (function () {
     if (window.__appInitialized) return;
     window.__appInitialized = true;
 
-    window.addEventListener('error', function (e) {
-      console.error('App Error:', e.message);
-    });
-
+    // 安全提示音（純 Web Audio，不碰任何會當機的語音 API）
     function playBeep() {
       try {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -35,21 +32,9 @@
       } catch (_) {}
     }
 
+    // 將報號函式改為「只發出提示逼聲」，徹底排除白畫面危機
     window.announceAreaCode = function (area, code) {
       playBeep();
-      try {
-        if ('speechSynthesis' in window && typeof window.SpeechSynthesisUtterance === 'function') {
-          const text = [area, code].filter(Boolean).join(' ');
-          if (!text) return;
-          window.speechSynthesis.cancel();
-          const utter = new SpeechSynthesisUtterance(text);
-          utter.lang = 'zh-TW';
-          utter.rate = 1.0;
-          setTimeout(() => {
-            try { window.speechSynthesis.speak(utter); } catch (_) {}
-          }, 50);
-        }
-      } catch (_) {}
     };
   })();
   </script>
